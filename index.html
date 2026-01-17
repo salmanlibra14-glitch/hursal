@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HURSAL LUDO PRO - DOST IDENTIFIER</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --red: #ff3838; --green: #2ecc71; --blue: #1e90ff; --yellow: #f1c40f;
+            --bg: #0b0f1a; --panel: rgba(25, 33, 50, 0.9); --gold: #ffd700;
+        }
+        * { box-sizing: border-box; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        body { 
+            background: var(--bg); display: flex; flex-direction: column; align-items: center; 
+            font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 10px; 
+            color: white; height: 100vh; overflow: hidden;
+        }
+
+        .status-bar { 
+            margin-bottom: 10px; font-size: 16px; font-weight: bold; 
+            background: var(--panel); padding: 12px 20px; border-radius: 30px; 
+            border: 1px solid rgba(255,255,255,0.1); color: var(--gold);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5); text-transform: uppercase;
+            text-align: center; min-width: 300px; letter-spacing: 1px;
+        }
+
+        .admin-controls {
+            background: rgba(255,255,255,0.05); padding: 10px; border-radius: 10px;
+            margin-bottom: 10px; display: flex; gap: 10px; font-size: 12px;
+            border: 1px dashed var(--gold); align-items: center;
+        }
+        .admin-controls label { display: flex; align-items: center; gap: 4px; cursor: pointer; padding: 4px 8px; border-radius: 4px; background: rgba(0,0,0,0.3); }
+
+        .multiplayer-controls { margin-bottom: 10px; display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+        input { padding: 8px; border-radius: 5px; border: none; width: 80px; background: #2d3748; color: white; }
+        button { padding: 8px 12px; border-radius: 5px; border: none; background: #1e90ff; color: white; cursor: pointer; font-weight: bold; }
+        select { padding: 8px; border-radius: 5px; background: #2d3748; color: white; border: none; }
+
+        .game-container { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 480px; gap: 8px; }
+        .side-panels { display: flex; justify-content: space-between; width: 100%; }
+        
+        .p-ui { 
+            background: var(--panel); padding: 10px; border-radius: 15px; 
+            border: 2px solid #2d3748; width: 47%; text-align: center; transition: 0.3s;
+            position: relative; overflow: hidden;
+        }
+
+        /* --- DOST & LOCK MARKERS --- */
+        .player-tag {
+            position: absolute; top: 0; left: 0; right: 0; background: rgba(0,0,0,0.6);
+            font-size: 10px; padding: 2px; display: none; color: #00ffcc; font-weight: bold;
+        }
+        .lock-icon { 
+            display: none; position: absolute; top: 55%; left: 50%; 
+            transform: translate(-50%, -50%); font-size: 35px; z-index: 10;
+        }
+        .p-ui.locked { opacity: 0.4; filter: grayscale(0.8); pointer-events: none; }
+        .p-ui.locked .lock-icon { display: block; }
+        .p-ui.locked .dice { visibility: hidden; }
+
+        .dice { font-size: 50px; cursor: pointer; line-height: 1; margin-bottom: 4px; display: inline-block; transition: transform 0.1s ease; }
+        .dice.rolling { animation: springEffect 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+        @keyframes springEffect {
+            0% { transform: scale(1); }
+            30% { transform: scale(0.6) rotate(-25deg); }
+            60% { transform: scale(1.4) rotate(25deg); }
+            100% { transform: scale(1); }
+        }
+
+        .board-box { 
+            border: 6px solid #2d3748; background: #1a202c; 
+            border-radius: 12px; width: 94vw; height: 94vw; 
+            max-width: 440px; max-height: 440px; box-shadow: 0 15px 40px rgba(0,0,0,0.8);
+        }
+        canvas { display: block; width: 100% !important; height: 100% !important; cursor: pointer; }
+
+        #ui-Red.active { border-color: var(--red); box-shadow: 0 0 15px var(--red); transform: scale(1.02); }
+        #ui-Green.active { border-color: var(--green); box-shadow: 0 0 15px var(--green); transform: scale(1.02); }
+        #ui-Blue.active { border-color: var(--blue); box-shadow: 0 0 15px var(--blue); transform: scale(1.02); }
+        #ui-Yellow.active { border-color: var(--yellow); box-shadow: 0 0 15px var(--yellow); transform: scale(1.02); }
+        small { font-weight: 800; display: block; margin-top: 5px; opacity: 0.9; }
+    </style>
+</head>
+<body>
+
+<div class="status-bar" id="status">ID LOADING...</div>
+
+<div class="admin-controls">
+    <span style="color:var(--gold)">SKIP:</span>
+    <label><input type="checkbox" id="lock-Red" onchange="updateUI()"> 🔴</label>
+    <label><input type="checkbox" id="lock-Green" onchange="updateUI()"> 🟢</label>
+    <label><input type="checkbox" id="lock-Blue" onchange="updateUI()"> 🔵</label>
+    <label><input type="checkbox" id="lock-Yellow" onchange="updateUI()"> 🟡</label>
+</div>
+
+<div class="multiplayer-controls">
+    <select id="myRole" onchange="roleChanged()">
+        <option value="Red">I am RED</option>
+        <option value="Green">I am GREEN</option>
+        <option value="Yellow">I am YELLOW</option>
+        <option value="Blue">I am BLUE</option>
+    </select>
+    <input type="text" id="friendID" placeholder="Dost ID">
+    <button onclick="connectToFriend()">JOIN</button>
+</div>
+
+<div class="game-container">
+    <div class="side-panels">
+        <div id="ui-Red" class="p-ui active">
+            <div id="tag-Red" class="player-tag">👤 DOST</div>
+            <div class="lock-icon">🔒</div>
+            <div id="dice-Red" class="dice" onclick="handleRoll()">⚀</div>
+            <small>RED</small>
+        </div>
+        <div id="ui-Green" class="p-ui">
+            <div id="tag-Green" class="player-tag">👤 DOST</div>
+            <div class="lock-icon">🔒</div>
+            <div id="dice-Green" class="dice" onclick="handleRoll()">⚀</div>
+            <small>GREEN</small>
+        </div>
+    </div>
+    <div class="board-box"><canvas id="ludoCanvas" width="600" height="600"></canvas></div>
+    <div class="side-panels">
+        <div id="ui-Blue" class="p-ui">
+            <div id="tag-Blue" class="player-tag">👤 DOST</div>
+            <div class="lock-icon">🔒</div>
+            <div id="dice-Blue" class="dice" onclick="handleRoll()">⚀</div>
+            <small>BLUE</small>
+        </div>
+        <div id="ui-Yellow" class="p-ui">
+            <div id="tag-Yellow" class="player-tag">👤 DOST</div>
+            <div class="lock-icon">🔒</div>
+            <div id="dice-Yellow" class="dice" onclick="handleRoll()">⚀</div>
+            <small>YELLOW</small>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- MULTIPLAYER LOGIC ---
+let peer, conn, myRole = 'Red', friendRole = '';
+const myGameID = 'HURSAL-' + Math.floor(1000 + Math.random() * 9000);
+
+function initMultiplayer() {
+    peer = new Peer(myGameID);
+    peer.on('open', id => document.getElementById('status').innerText = "ID: " + id.split('-')[1]);
+    peer.on('connection', c => { 
+        conn = c; 
+        listenData(); 
+        // Send our role to friend
+        setTimeout(() => conn.send({type: 'ROLE_SYNC', role: myRole}), 1000);
+        alert("Dost Connected!"); 
+    });
+}
+
+function connectToFriend() {
+    const fID = 'HURSAL-' + document.getElementById('friendID').value;
+    conn = peer.connect(fID);
+    conn.on('open', () => { 
+        listenData(); 
+        conn.send({type: 'ROLE_SYNC', role: myRole});
+        alert("Connected!"); 
+    });
+}
+
+function roleChanged() {
+    myRole = document.getElementById('myRole').value;
+    if(conn) conn.send({type: 'ROLE_SYNC', role: myRole});
+    updateUI();
+}
+
+function listenData() {
+    conn.on('data', data => {
+        if(data.type === 'ROLL') { dVal = data.val; remoteRollEffect(); }
+        else if(data.type === 'MOVE') { moveToken(data.mx, data.my, true); }
+        else if(data.type === 'ROLE_SYNC') { 
+            friendRole = data.role; 
+            updateUI(); 
+        }
+    });
+}
+
+// --- AUDIO & CORE (REMAINING SAME) ---
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(freq, type, duration, vol=0.1) {
+    try { if(audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + duration);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + duration);
+    } catch(e) {}
+}
+const sounds = {
+    dice: () => { playSound(600, 'sine', 0.4, 0.15); playSound(200, 'square', 0.2, 0.05); },
+    move: () => playSound(800, 'sine', 0.1, 0.05),
+    kill: () => { playSound(150, 'sawtooth', 0.6, 0.2); playSound(80, 'sawtooth', 0.4, 0.1); },
+    home: () => { playSound(1000, 'sine', 0.2, 0.1); setTimeout(() => playSound(1300, 'sine', 0.3, 0.1), 80); }
+};
+
+const canvas = document.getElementById('ludoCanvas');
+const ctx = canvas.getContext('2d');
+const S = 40; 
+const THEME = { Red: '#ff3838', Green: '#2ecc71', Blue: '#1e90ff', Yellow: '#f1c40f', Dark: '#1a202c', Line: '#2d3748' };
+const icons = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+let dVal = 1, turn = 'Red', rolled = false, isMoving = false;
+const safeSpots = [[1,6],[2,8],[8,1],[6,2],[13,8],[12,6],[6,13],[8,12]];
+let tokens = {
+    Red: { s: 0, c: THEME.Red, hasKilled: false, p: [{pos:-1,hx:1.5,hy:1.5},{pos:-1,hx:4.5,hy:1.5},{pos:-1,hx:1.5,hy:4.5},{pos:-1,hx:4.5,hy:4.5}] },
+    Green: { s: 13, c: THEME.Green, hasKilled: false, p: [{pos:-1,hx:10.5,hy:1.5},{pos:-1,hx:13.5,hy:1.5},{pos:-1,hx:10.5,hy:4.5},{pos:-1,hx:13.5,hy:4.5}] },
+    Yellow: { s: 26, c: THEME.Yellow, hasKilled: false, p: [{pos:-1,hx:10.5,hy:10.5},{pos:-1,hx:13.5,hy:10.5},{pos:-1,hx:10.5,hy:13.5},{pos:-1,hx:13.5,hy:13.5}] },
+    Blue: { s: 39, c: THEME.Blue, hasKilled: false, p: [{pos:-1,hx:1.5,hy:10.5},{pos:-1,hx:4.5,hy:10.5},{pos:-1,hx:1.5,hy:13.5},{pos:-1,hx:4.5,hy:13.5}] }
+};
+const mainPath = [[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7],[14,8],[13,8],[12,8],[11,8],[10,8],[9,8],[8,9],[8,10],[8,11],[8,12],[8,13],[8,14],[7,14],[6,14],[6,13],[6,12],[6,11],[6,10],[6,9],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8],[0,7],[0,6]];
+const homePaths = { Red: [[1,7],[2,7],[3,7],[4,7],[5,7]], Green: [[7,1],[7,2],[7,3],[7,4],[7,5]], Yellow: [[13,7],[12,7],[11,7],[10,7],[9,7]], Blue: [[7,13],[7,12],[7,11],[7,10],[7,9]] };
+
+function drawBoard() {
+    ctx.fillStyle = THEME.Dark; ctx.fillRect(0,0,600,600);
+    const box = (x,y,c) => { 
+        ctx.fillStyle = c; ctx.fillRect(x*S,y*S,6*S,6*S);
+        ctx.fillStyle = "rgba(0,0,0,0.2)";
+        [[1.5,1.5],[4.5,1.5],[1.5,4.5],[4.5,4.5]].forEach(p => { ctx.beginPath(); ctx.arc((x+p[0])*S,(y+p[1])*S,20,0,7); ctx.fill(); });
+    };
+    box(0,0,THEME.Red); box(9,0,THEME.Green); box(0,9,THEME.Blue); box(9,9,THEME.Yellow);
+    for(let c in homePaths) { ctx.fillStyle = THEME[c]; homePaths[c].forEach(p => ctx.fillRect(p[0]*S, p[1]*S, S, S)); }
+    ctx.save(); ctx.translate(300, 300);
+    const drawTri = (c, r) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-60, -60); ctx.lineTo(60, -60); ctx.fill(); ctx.rotate(r); };
+    drawTri(THEME.Red, Math.PI/2); drawTri(THEME.Green, Math.PI/2); drawTri(THEME.Yellow, Math.PI/2); drawTri(THEME.Blue, Math.PI/2);
+    ctx.fillStyle = "white"; ctx.font = "bold 22px Arial"; ctx.textAlign = "center"; ctx.shadowColor = "black"; ctx.shadowBlur = 8;
+    ctx.fillText("HURSAL", 0, 8); ctx.restore();
+    ctx.strokeStyle = THEME.Line; ctx.lineWidth = 1;
+    for(let i=0; i<15; i++) for(let j=0; j<15; j++) if(!((i<6&&j<6)||(i>8&&j<6)||(i<6&&j>8)||(i>8&&j>8))) ctx.strokeRect(i*S, j*S, S, S);
+    safeSpots.forEach(s => { ctx.fillStyle = "gold"; ctx.font = "bold 28px Arial"; ctx.fillText("★", s[0]*S+8, s[1]*S+32); });
+}
+
+function handleRoll() {
+    if(rolled || isMoving) return;
+    if(conn && turn !== myRole) return;
+    sounds.dice();
+    const diceEl = document.getElementById('dice-'+turn);
+    diceEl.classList.add('rolling');
+    setTimeout(() => {
+        dVal = Math.floor(Math.random()*6)+1;
+        if(conn) conn.send({type: 'ROLL', val: dVal});
+        finishRoll();
+    }, 400);
+}
+
+function remoteRollEffect() {
+    sounds.dice();
+    const diceEl = document.getElementById('dice-'+turn);
+    diceEl.classList.add('rolling');
+    setTimeout(finishRoll, 400);
+}
+
+function finishRoll() {
+    rolled = true;
+    document.querySelectorAll('.dice').forEach(d => d.classList.remove('rolling'));
+    updateUI();
+    let canMove = tokens[turn].p.some(tk => (tk.pos===-1 && dVal===6) || (tk.pos>=0 && tk.pos+dVal<=56 && (tk.pos+dVal <= 50 || tokens[turn].hasKilled)));
+    if(!canMove || document.getElementById('lock-'+turn).checked) {
+        setTimeout(nextTurn, 1000);
+    }
+}
+
+function nextTurn() {
+    const order = ['Red','Green','Yellow','Blue'];
+    let nextIdx = (order.indexOf(turn)+1)%4;
+    turn = order[nextIdx];
+    rolled = false; isMoving = false;
+    updateUI();
+    if(document.getElementById('lock-'+turn).checked) {
+        setTimeout(nextTurn, 500);
+    }
+}
+
+function updateUI() {
+    document.querySelectorAll('.p-ui').forEach(u => {
+        u.classList.remove('active');
+        const color = u.id.split('-')[1];
+        
+        // Lock UI
+        if(document.getElementById('lock-'+color).checked) u.classList.add('locked');
+        else u.classList.remove('locked');
+
+        // Friend Tag UI
+        const tag = document.getElementById('tag-'+color);
+        if(color === friendRole) {
+            tag.style.display = 'block';
+            tag.innerText = "👤 DOST";
+            tag.style.color = "#00ffcc";
+        } else if(color === myRole) {
+            tag.style.display = 'block';
+            tag.innerText = "⭐ ME";
+            tag.style.color = "gold";
+        } else {
+            tag.style.display = 'none';
+        }
+    });
+    document.getElementById('ui-'+turn).classList.add('active');
+    document.getElementById('dice-'+turn).innerText = icons[dVal-1];
+    draw();
+}
+
+function draw() {
+    ctx.clearRect(0,0,600,600); drawBoard();
+    for(let c in tokens) {
+        tokens[c].p.forEach(tk => {
+            let x, y;
+            if(tk.pos===-1){ x=tk.hx*S; y=tk.hy*S; }
+            else if(tk.pos < 51){ let idx = (tokens[c].s + tk.pos) % 52; x = mainPath[idx][0]*S+20; y = mainPath[idx][1]*S+20; }
+            else if(tk.pos < 56) { let idx = tk.pos-51; x = homePaths[c][idx][0]*S+20; y = homePaths[c][idx][1]*S+20; }
+            else { x=300; y=300; }
+            ctx.fillStyle = tokens[c].c; ctx.beginPath(); ctx.arc(x,y,16,0,Math.PI*2); ctx.fill();
+            ctx.strokeStyle = "white"; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+        });
+    }
+}
+
+async function moveToken(mx, my, fromRemote = false) {
+    if(!rolled || isMoving) return;
+    if(!fromRemote && turn !== myRole && conn) return;
+    if(!fromRemote && conn) conn.send({type: 'MOVE', mx, my});
+
+    for(let tk of tokens[turn].p) {
+        let tx, ty;
+        if(tk.pos===-1){ tx=tk.hx*S; ty=tk.hy*S; }
+        else if(tk.pos < 51){ let idx = (tokens[turn].s + tk.pos) % 52; tx = mainPath[idx][0]*S+20; ty = mainPath[idx][1]*S+20; }
+        else if(tk.pos < 56) { let idx = tk.pos-51; tx = homePaths[turn][idx][0]*S+20; ty = homePaths[turn][idx][1]*S+20; }
+        else { tx=300; ty=300; }
+
+        if(Math.hypot(mx-tx, my-ty) < 30) {
+            if(tk.pos === -1 && dVal === 6) { 
+                tk.pos = 0; sounds.home(); rolled = false; draw(); updateUI(); 
+            } else if(tk.pos >= 0 && tk.pos + dVal <= 56) {
+                if(tk.pos + dVal > 50 && !tokens[turn].hasKilled) return;
+                isMoving = true; rolled = false;
+                for(let i=0; i<dVal; i++) {
+                    tk.pos++; sounds.move(); draw();
+                    await new Promise(r => setTimeout(r, 150));
+                }
+                let killed = false;
+                if(tk.pos < 51) {
+                    let gIdx = (tokens[turn].s + tk.pos) % 52;
+                    let isSafe = safeSpots.some(s => s[0] === mainPath[gIdx][0] && s[1] === mainPath[gIdx][1]);
+                    if(!isSafe) {
+                        for(let c in tokens) if(c !== turn) tokens[c].p.forEach(etk => {
+                            if(etk.pos >= 0 && ((tokens[c].s + etk.pos)%52) === gIdx) { 
+                                etk.pos = -1; killed = true; tokens[turn].hasKilled = true; sounds.kill();
+                            }
+                        });
+                    }
+                }
+                if(dVal === 6 || killed || tk.pos === 56) { isMoving = false; updateUI(); } else nextTurn();
+            }
+            break;
+        }
+    }
+}
+
+canvas.addEventListener('click', e => {
+    const r = canvas.getBoundingClientRect();
+    moveToken((e.clientX - r.left)*(600/r.width), (e.clientY - r.top)*(600/r.height));
+});
+
+initMultiplayer();
+draw();
+</script>
+</body>
+</html>
